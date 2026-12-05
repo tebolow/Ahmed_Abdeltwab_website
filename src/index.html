@@ -11,11 +11,42 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link id="app-favicon" rel="icon" href="favicon.ico">
+  <link id="app-apple-icon" rel="apple-touch-icon" href="favicon.ico">
   <script>
+    const formatSiteIconUrl = (url, size) => {
+      if (!url) return "";
+      if (url.includes("res.cloudinary.com") && url.includes("/image/upload/")) {
+        return url.replace(/\/image\/upload\/([^/]*\/)?/, `/image/upload/f_png,q_auto,w_${size},c_limit/`);
+      }
+      if (/^(https?:)?\/\//i.test(url) || url.startsWith("data:") || url.startsWith("blob:")) {
+        return url;
+      }
+      return "/api/" + url.replace(/^\/+/, "");
+    };
+    const applySiteIcon = (logo) => {
+      if (!logo) return;
+      const iconHref = formatSiteIconUrl(logo, 64);
+      const appleHref = formatSiteIconUrl(logo, 180);
+      const iconEl = document.getElementById("app-favicon") || document.querySelector('link[rel="icon"]');
+      const appleEl = document.getElementById("app-apple-icon") || document.querySelector('link[rel="apple-touch-icon"]');
+      if (iconEl && iconHref) {
+        if (iconHref.includes("f_png")) iconEl.type = "image/png";
+        else iconEl.removeAttribute("type");
+        iconEl.href = iconHref;
+      }
+      if (appleEl && appleHref) {
+        appleEl.href = appleHref;
+      }
+    };
     try {
       const saved = localStorage.getItem("color-scheme");
       if (saved === "light" || saved === "dark") {
         document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+      const cachedData = JSON.parse(localStorage.getItem("portfolio_site_data_v1") || "null");
+      if (cachedData && cachedData.logo) {
+        applySiteIcon(cachedData.logo);
       }
     } catch {}
     if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
@@ -37,6 +68,7 @@
             if (res && res.data) {
               preloadImg(res.data.homeImage);
               preloadImg(res.data.logo);
+              applySiteIcon(res.data.logo);
             }
             return res;
           })
@@ -50,7 +82,6 @@
       } catch {}
     }
   </script>
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>
   <app-root></app-root>
