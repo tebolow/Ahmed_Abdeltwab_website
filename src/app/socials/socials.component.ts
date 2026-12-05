@@ -1,7 +1,6 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, inject, OnInit } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { environment } from '../../environments/environment';
+import { DataService } from '../services/data/data.service';
 
 @Component({
   selector: 'app-socials',
@@ -11,13 +10,13 @@ import { environment } from '../../environments/environment';
   styleUrl: './socials.component.css'
 })
 export class SocialsComponent implements OnInit {
-  private http = inject(HttpClient);
+  private dataService = inject(DataService);
   private sanitizer = inject(DomSanitizer);
 
   socials: any[] = [];
 
   ngOnInit(): void {
-    this.http.get<any>(`${environment.apiUrl}/socials/getSocials`).subscribe({
+    this.dataService.getSocials().subscribe({
       next: (res) => {
         this.socials = res?.data || [];
       },
