@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, catchError, from, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, EMPTY, Observable, catchError, concat, from, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 const DATA_CACHE_KEY = 'portfolio_site_data_v1';
@@ -112,10 +112,20 @@ export class DataService {
 
   getProjectById(id: string): Observable<any> {
     const cached = this.projectsSource.value?.find((p) => p._id === id);
+    const fresh$ = this.http.get<any>(`${environment.apiUrl}/projects/getProject/${id}?fresh=1`).pipe(
+      tap((res) => {
+        const updated = res?.data;
+        if (!updated || !this.projectsSource.value) return;
+        const next = this.projectsSource.value.map((p) => (p._id === id ? updated : p));
+        this.projectsSource.next(next);
+        this.writeStorage(PROJECTS_CACHE_KEY, next);
+      }),
+      catchError(() => EMPTY)
+    );
     if (cached) {
-      return of({ data: cached });
+      return concat(of({ data: cached }), fresh$);
     }
-    return this.http.get<any>(`${environment.apiUrl}/projects/getProject/${id}`);
+    return this.http.get<any>(`${environment.apiUrl}/projects/getProject/${id}?fresh=1`);
   }
 
   setData(data: any): void {

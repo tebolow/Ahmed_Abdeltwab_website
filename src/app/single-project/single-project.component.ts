@@ -17,7 +17,6 @@ export class SingleProjectComponent implements OnInit {
   private dataService = inject(DataService);
 
   @ViewChild('lightboxDialog') lightboxDialog?: ElementRef<HTMLDialogElement>;
-  @ViewChild('demoVideo') demoVideo?: ElementRef<HTMLVideoElement>;
 
   project: any = null;
   galleryImages: string[] = [];
@@ -25,17 +24,17 @@ export class SingleProjectComponent implements OnInit {
   isLoading = true;
   errorMessage = '';
 
-  // Image Lightbox & Zoom state
+  // Image Lightbox Zoom & Pan state
   zoomLevel = 1;
+  panX = 0;
+  panY = 0;
+  isDragging = false;
+  private dragStartX = 0;
+  private dragStartY = 0;
+  private panStartX = 0;
+  private panStartY = 0;
+  private didDrag = false;
   isLightboxOpen = false;
-
-  // Video Player state
-  isPlaying = false;
-  isMuted = false;
-  playbackRate = 1;
-  currentTime = 0;
-  duration = 0;
-  readonly speedOptions = [0.5, 1, 1.25, 1.5, 2];
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -109,23 +108,73 @@ export class SingleProjectComponent implements OnInit {
   }
 
   zoomIn(): void {
-    this.zoomLevel = Math.min(3, +(this.zoomLevel + 0.5).toFixed(1));
+    this.zoomLevel = Math.min(3.5, +(this.zoomLevel + 0.5).toFixed(2));
   }
 
   zoomOut(): void {
-    this.zoomLevel = Math.max(1, +(this.zoomLevel - 0.5).toFixed(1));
+    this.zoomLevel = Math.max(1, +(this.zoomLevel - 0.5).toFixed(2));
+    if (this.zoomLevel === 1) {
+      this.panX = 0;
+      this.panY = 0;
+    }
   }
 
   resetZoom(): void {
     this.zoomLevel = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this.isDragging = false;
+  }
+
+  toggleLightboxZoom(): void {
+    if (this.didDrag) {
+      this.didDrag = false;
+      return;
+    }
+    if (this.zoomLevel > 1) {
+      this.resetZoom();
+    } else {
+      this.zoomLevel = 2;
+    }
+  }
+
+  onLightboxPointerDown(event: PointerEvent): void {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    this.didDrag = false;
+    if (this.zoomLevel <= 1) return;
+    this.isDragging = true;
+    this.dragStartX = event.clientX;
+    this.dragStartY = event.clientY;
+    this.panStartX = this.panX;
+    this.panStartY = this.panY;
+    (event.currentTarget as HTMLElement)?.setPointerCapture?.(event.pointerId);
+  }
+
+  onLightboxPointerMove(event: PointerEvent): void {
+    if (!this.isDragging) return;
+    const dx = event.clientX - this.dragStartX;
+    const dy = event.clientY - this.dragStartY;
+    if (Math.hypot(dx, dy) > 4) {
+      this.didDrag = true;
+    }
+    this.panX = this.panStartX + dx;
+    this.panY = this.panStartY + dy;
+  }
+
+  onLightboxPointerUp(event: PointerEvent): void {
+    if (!this.isDragging) return;
+    this.isDragging = false;
+    (event.currentTarget as HTMLElement)?.releasePointerCapture?.(event.pointerId);
   }
 
   onLightboxWheel(event: WheelEvent): void {
     event.preventDefault();
-    if (event.deltaY < 0) {
-      this.zoomIn();
-    } else {
-      this.zoomOut();
+    const delta = event.deltaY < 0 ? 0.25 : -0.25;
+    const next = Math.min(3.5, Math.max(1, +(this.zoomLevel + delta).toFixed(2)));
+    this.zoomLevel = next;
+    if (next === 1) {
+      this.panX = 0;
+      this.panY = 0;
     }
   }
 
@@ -143,78 +192,6 @@ export class SingleProjectComponent implements OnInit {
     } else if (event.key === '0') {
       this.resetZoom();
     }
-  }
-
-  // Video Controls
-  togglePlay(): void {
-    const video = this.demoVideo?.nativeElement;
-    if (!video) return;
-    if (video.paused) {
-      video.play();
-    } else {
-      video.pause();
-    }
-  }
-
-  skipVideo(seconds: number): void {
-    const video = this.demoVideo?.nativeElement;
-    if (!video) return;
-    const target = Math.max(0, Math.min(video.duration || 0, video.currentTime + seconds));
-    video.currentTime = target;
-  }
-
-  setPlaybackRate(rate: number): void {
-    this.playbackRate = rate;
-    const video = this.demoVideo?.nativeElement;
-    if (video) {
-      video.playbackRate = rate;
-    }
-  }
-
-  toggleMute(): void {
-    const video = this.demoVideo?.nativeElement;
-    if (!video) return;
-    video.muted = !video.muted;
-    this.isMuted = video.muted;
-  }
-
-  onSeek(event: Event): void {
-    const video = this.demoVideo?.nativeElement;
-    const input = event.target as HTMLInputElement;
-    if (video) {
-      video.currentTime = Number(input.value);
-    }
-  }
-
-  onVideoTimeUpdate(): void {
-    const video = this.demoVideo?.nativeElement;
-    if (video) {
-      this.currentTime = video.currentTime || 0;
-    }
-  }
-
-  onVideoMetadata(): void {
-    const video = this.demoVideo?.nativeElement;
-    if (video) {
-      this.duration = video.duration || 0;
-    }
-  }
-
-  toggleVideoFullscreen(): void {
-    const video = this.demoVideo?.nativeElement;
-    if (!video) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else {
-      video.requestFullscreen?.().catch(() => {});
-    }
-  }
-
-  formatTime(totalSeconds: number): string {
-    if (!isFinite(totalSeconds) || totalSeconds < 0) return '0:00';
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = Math.floor(totalSeconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
   }
 
   goBack(): void {

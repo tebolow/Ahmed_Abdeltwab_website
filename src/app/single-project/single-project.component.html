@@ -42,14 +42,6 @@
               class="zoomable-img"
             />
 
-            <button type="button" class="zoom-trigger" (click)="openLightbox()" aria-label="Zoom and inspect image">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3M11 8v6M8 11h6" stroke-linecap="round" />
-              </svg>
-              <span>Zoom</span>
-            </button>
-
             @if (galleryImages.length > 1) {
               <button type="button" class="nav-arrow prev" (click)="prevImage()" aria-label="Previous image">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -129,68 +121,11 @@
 
           <div class="video-player-wrap">
             <video
-              #demoVideo
               [src]="project.video | mediaUrl"
+              controls
               preload="metadata"
               playsinline
-              (click)="togglePlay()"
-              (play)="isPlaying = true"
-              (pause)="isPlaying = false"
-              (timeupdate)="onVideoTimeUpdate()"
-              (loadedmetadata)="onVideoMetadata()"
             ></video>
-
-            <div class="video-controls" role="group" aria-label="Video playback controls">
-              <div class="seek-row">
-                <span class="time-label">{{ formatTime(currentTime) }}</span>
-                <input
-                  type="range"
-                  class="seek-slider"
-                  min="0"
-                  [max]="duration || 0"
-                  step="0.1"
-                  [value]="currentTime"
-                  (input)="onSeek($event)"
-                  aria-label="Seek video"
-                />
-                <span class="time-label">{{ formatTime(duration) }}</span>
-              </div>
-
-              <div class="buttons-row">
-                <div class="left-controls">
-                  <button type="button" class="vc-btn" (click)="skipVideo(-10)" aria-label="Rewind 10 seconds" title="Rewind 10s">
-                    « 10s
-                  </button>
-                  <button type="button" class="vc-btn primary" (click)="togglePlay()" [attr.aria-label]="isPlaying ? 'Pause' : 'Play'">
-                    {{ isPlaying ? 'Pause' : 'Play' }}
-                  </button>
-                  <button type="button" class="vc-btn" (click)="skipVideo(10)" aria-label="Fast forward 10 seconds" title="Fast-forward 10s">
-                    10s »
-                  </button>
-                </div>
-
-                <div class="right-controls">
-                  <div class="speed-group" role="group" aria-label="Playback speed">
-                    @for (rate of speedOptions; track rate) {
-                      <button
-                        type="button"
-                        class="vc-btn speed"
-                        [class.active]="playbackRate === rate"
-                        (click)="setPlaybackRate(rate)"
-                      >
-                        {{ rate }}x
-                      </button>
-                    }
-                  </div>
-                  <button type="button" class="vc-btn" (click)="toggleMute()" [attr.aria-label]="isMuted ? 'Unmute' : 'Mute'">
-                    {{ isMuted ? 'Unmute' : 'Mute' }}
-                  </button>
-                  <button type="button" class="vc-btn" (click)="toggleVideoFullscreen()" aria-label="Fullscreen video">
-                    Fullscreen
-                  </button>
-                </div>
-              </div>
-            </div>
           </div>
         </section>
       }
@@ -205,24 +140,26 @@
     (close)="onDialogClose()"
     (pointerdown)="onDialogPointerDown($event)"
   >
-    <div class="lightbox-toolbar">
-      <span class="lightbox-counter">{{ currentIndex + 1 }} / {{ galleryImages.length }}</span>
-      <div class="zoom-controls">
-        <button type="button" class="lb-btn" (click)="zoomOut()" [disabled]="zoomLevel <= 1" aria-label="Zoom out">−</button>
-        <span class="zoom-readout">{{ zoomLevel * 100 }}%</span>
-        <button type="button" class="lb-btn" (click)="zoomIn()" [disabled]="zoomLevel >= 3" aria-label="Zoom in">+</button>
-        <button type="button" class="lb-btn" (click)="resetZoom()" [disabled]="zoomLevel === 1">Reset</button>
-        <button type="button" class="lb-btn close" (click)="closeLightbox()" autofocus aria-label="Close zoom viewer">Close ×</button>
-      </div>
-    </div>
-
     <div class="lightbox-stage" (wheel)="onLightboxWheel($event)">
+      <button type="button" class="lb-close" (click)="closeLightbox()" autofocus aria-label="Close image viewer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
       @if (mainImg) {
         <img
           [src]="mainImg | mediaUrl"
           [alt]="(project?.name || 'Project') + ' zoomed image'"
-          [style.transform]="'scale(' + zoomLevel + ')'"
-          (dblclick)="zoomLevel > 1 ? resetZoom() : zoomIn()"
+          draggable="false"
+          [class.zoomed]="zoomLevel > 1"
+          [class.dragging]="isDragging"
+          [style.transform]="'translate(' + panX + 'px, ' + panY + 'px) scale(' + zoomLevel + ')'"
+          (click)="toggleLightboxZoom()"
+          (pointerdown)="onLightboxPointerDown($event)"
+          (pointermove)="onLightboxPointerMove($event)"
+          (pointerup)="onLightboxPointerUp($event)"
+          (pointercancel)="onLightboxPointerUp($event)"
         />
       }
 
@@ -237,6 +174,7 @@
             <path d="m9 18 6-6-6-6" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
+        <span class="img-counter">{{ currentIndex + 1 }} / {{ galleryImages.length }}</span>
       }
     </div>
   </dialog>

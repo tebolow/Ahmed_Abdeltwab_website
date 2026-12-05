@@ -37,7 +37,7 @@ export class ThemeService {
   }
 
   private resolveRenderedScheme(): ThemeScheme {
-    return this.getStoredScheme() ?? this.getSystemScheme();
+    return this.getStoredScheme() ?? 'dark';
   }
 
   private applyMeta(value: string | null): void {
@@ -49,16 +49,10 @@ export class ThemeService {
 
   toggleTheme(): void {
     const target: ThemeScheme = this.resolveRenderedScheme() === 'dark' ? 'light' : 'dark';
-    const system = this.getSystemScheme();
 
     try {
-      if (target === system) {
-        localStorage.removeItem(STORAGE_KEY);
-        this.applyMeta(null);
-      } else {
-        localStorage.setItem(STORAGE_KEY, target);
-        this.applyMeta(target);
-      }
+      localStorage.setItem(STORAGE_KEY, target);
+      this.applyMeta(target);
     } catch {
       this.applyMeta(target);
     }
