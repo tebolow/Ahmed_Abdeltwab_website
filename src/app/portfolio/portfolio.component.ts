@@ -1,7 +1,5 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, inject, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { environment } from '../../environments/environment';
 import { DataService } from '../services/data/data.service';
 import { TechIconComponent } from '../shared/tech-icon/tech-icon.component';
 import { MediaUrlPipe } from '../shared/pipes/media-url.pipe';
@@ -14,7 +12,6 @@ import { MediaUrlPipe } from '../shared/pipes/media-url.pipe';
   styleUrl: './portfolio.component.css'
 })
 export class PortfolioComponent implements OnInit {
-  private http = inject(HttpClient);
   private router = inject(Router);
   private dataService = inject(DataService);
 
@@ -22,11 +19,15 @@ export class PortfolioComponent implements OnInit {
   projects: any[] = [];
   filters: string[] = [...this.defaultFilters];
   selectedFilter = 'All';
-  baseURL = environment.apiUrl;
-  staticURL = environment.staticURL;
   isLoading = true;
 
   ngOnInit(): void {
+    const cached = this.dataService.getCachedProjectsSnapshot();
+    if (cached && cached.length > 0) {
+      this.projects = cached;
+      this.isLoading = false;
+    }
+
     this.dataService.currentData.subscribe((res) => {
       const configured = res?.data?.portfolioFilters;
       if (Array.isArray(configured) && configured.length > 0) {
@@ -37,9 +38,9 @@ export class PortfolioComponent implements OnInit {
       }
     });
 
-    this.http.get<any>(`${this.baseURL}/projects/getProjects`).subscribe({
-      next: (res) => {
-        this.projects = res?.data || [];
+    this.dataService.getProjects().subscribe({
+      next: (list) => {
+        this.projects = list;
         this.isLoading = false;
       },
       error: (err) => {

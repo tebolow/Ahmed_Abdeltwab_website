@@ -1,34 +1,42 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, catchError, from, shareReplay, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, from, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 const DATA_CACHE_KEY = 'portfolio_site_data_v1';
+const PROJECTS_CACHE_KEY = 'portfolio_projects_v1';
 
 @Injectable({
   providedIn: 'root'
 })
 export class DataService {
   private http = inject(HttpClient);
-  private dataSource = new BehaviorSubject<any>(this.readCachedData());
+  private dataSource = new BehaviorSubject<any>(this.readStorage(DATA_CACHE_KEY));
   currentData = this.dataSource.asObservable();
-  private socialsRequest$: Observable<any> | null = null;
 
-  private readCachedData(): any {
+  private projectsSource = new BehaviorSubject<any[] | null>(this.readStorage(PROJECTS_CACHE_KEY));
+  private socialsRequest$: Observable<any> | null = null;
+  private projectsRequest$: Observable<any> | null = null;
+
+  private readStorage(key: string): any {
     try {
-      const raw = localStorage.getItem(DATA_CACHE_KEY);
+      const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
   }
 
+  private writeStorage(key: string, value: any): void {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  }
+
   private saveCachedData(res: any): void {
     if (res?.data) {
       this.dataSource.next(res);
-      try {
-        localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(res));
-      } catch {}
+      this.writeStorage(DATA_CACHE_KEY, res);
     }
   }
 
@@ -38,7 +46,7 @@ export class DataService {
       (window as any).__PREFETCHED_DATA__ = null;
       return from(prefetched as Promise<any>).pipe(
         switchMap((res) =>
-          res?.data ? [res] : this.http.get<any>(`${environment.apiUrl}/data/getData`)
+          res?.data ? of(res) : this.http.get<any>(`${environment.apiUrl}/data/getData`)
         ),
         catchError(() => this.http.get<any>(`${environment.apiUrl}/data/getData`)),
         tap((res) => this.saveCachedData(res))
@@ -57,7 +65,7 @@ export class DataService {
         (window as any).__PREFETCHED_SOCIALS__ = null;
         this.socialsRequest$ = from(prefetched as Promise<any>).pipe(
           switchMap((res) =>
-            res?.data ? [res] : this.http.get<any>(`${environment.apiUrl}/socials/getSocials`)
+            res?.data ? of(res) : this.http.get<any>(`${environment.apiUrl}/socials/getSocials`)
           ),
           catchError(() => this.http.get<any>(`${environment.apiUrl}/socials/getSocials`)),
           shareReplay(1)
@@ -69,6 +77,45 @@ export class DataService {
       }
     }
     return this.socialsRequest$;
+  }
+
+  getProjects(): Observable<any[]> {
+    if (!this.projectsRequest$) {
+      const prefetched = (window as any).__PREFETCHED_PROJECTS__;
+      const network$ = prefetched
+        ? (() => {
+            (window as any).__PREFETCHED_PROJECTS__ = null;
+            return from(prefetched as Promise<any>).pipe(
+              switchMap((res) =>
+                res?.data ? of(res) : this.http.get<any>(`${environment.apiUrl}/projects/getProjects`)
+              ),
+              catchError(() => this.http.get<any>(`${environment.apiUrl}/projects/getProjects`))
+            );
+          })()
+        : this.http.get<any>(`${environment.apiUrl}/projects/getProjects`);
+
+      this.projectsRequest$ = network$.pipe(
+        map((res) => res?.data || []),
+        tap((list) => {
+          this.projectsSource.next(list);
+          this.writeStorage(PROJECTS_CACHE_KEY, list);
+        }),
+        shareReplay(1)
+      );
+    }
+    return this.projectsRequest$;
+  }
+
+  getCachedProjectsSnapshot(): any[] | null {
+    return this.projectsSource.value;
+  }
+
+  getProjectById(id: string): Observable<any> {
+    const cached = this.projectsSource.value?.find((p) => p._id === id);
+    if (cached) {
+      return of({ data: cached });
+    }
+    return this.http.get<any>(`${environment.apiUrl}/projects/getProject/${id}`);
   }
 
   setData(data: any): void {

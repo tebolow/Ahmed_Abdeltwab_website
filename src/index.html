@@ -44,6 +44,9 @@
         window.__PREFETCHED_SOCIALS__ = fetch("/api/socials/getSocials")
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null);
+        window.__PREFETCHED_PROJECTS__ = fetch("/api/projects/getProjects")
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
       } catch {}
     }
   </script>
