@@ -18,6 +18,34 @@
         document.querySelector('meta[name="color-scheme"]').content = saved;
       }
     } catch {}
+    if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+      try {
+        const preloadImg = (url) => {
+          if (!url || !url.includes("res.cloudinary.com")) return;
+          const opt = url.includes("/image/upload/") && !url.includes("/f_auto")
+            ? url.replace("/image/upload/", "/image/upload/f_auto,q_auto/")
+            : url;
+          const link = document.createElement("link");
+          link.rel = "preload";
+          link.as = "image";
+          link.href = opt;
+          document.head.appendChild(link);
+        };
+        window.__PREFETCHED_DATA__ = fetch("/api/data/getData")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((res) => {
+            if (res && res.data) {
+              preloadImg(res.data.homeImage);
+              preloadImg(res.data.logo);
+            }
+            return res;
+          })
+          .catch(() => null);
+        window.__PREFETCHED_SOCIALS__ = fetch("/api/socials/getSocials")
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
+      } catch {}
+    }
   </script>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
