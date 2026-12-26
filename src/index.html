@@ -49,7 +49,7 @@
         applySiteIcon(cachedData.logo);
       }
     } catch {}
-    if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+    if (!window.__STATIC_SNAPSHOT__ && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
       try {
         const preloadImg = (url) => {
           if (!url || !url.includes("res.cloudinary.com")) return;

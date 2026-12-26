@@ -11,10 +11,15 @@ const PROJECTS_CACHE_KEY = 'portfolio_projects_v1';
 })
 export class DataService {
   private http = inject(HttpClient);
-  private dataSource = new BehaviorSubject<any>(this.readStorage(DATA_CACHE_KEY));
+  private staticSnapshot = (window as any).__STATIC_SNAPSHOT__ || null;
+  private dataSource = new BehaviorSubject<any>(
+    this.staticSnapshot?.data || this.readStorage(DATA_CACHE_KEY)
+  );
   currentData = this.dataSource.asObservable();
 
-  private projectsSource = new BehaviorSubject<any[] | null>(this.readStorage(PROJECTS_CACHE_KEY));
+  private projectsSource = new BehaviorSubject<any[] | null>(
+    this.staticSnapshot?.projects?.data || this.readStorage(PROJECTS_CACHE_KEY)
+  );
   private socialsRequest$: Observable<any> | null = null;
   private projectsRequest$: Observable<any> | null = null;
 
@@ -41,6 +46,11 @@ export class DataService {
   }
 
   loadData() {
+    if (this.staticSnapshot?.data?.data) {
+      this.saveCachedData(this.staticSnapshot.data);
+      return of(this.staticSnapshot.data);
+    }
+
     const prefetched = (window as any).__PREFETCHED_DATA__;
     if (prefetched) {
       (window as any).__PREFETCHED_DATA__ = null;
@@ -60,6 +70,10 @@ export class DataService {
 
   getSocials(): Observable<any> {
     if (!this.socialsRequest$) {
+      if (this.staticSnapshot?.socials?.data) {
+        this.socialsRequest$ = of(this.staticSnapshot.socials).pipe(shareReplay(1));
+        return this.socialsRequest$;
+      }
       const prefetched = (window as any).__PREFETCHED_SOCIALS__;
       if (prefetched) {
         (window as any).__PREFETCHED_SOCIALS__ = null;
@@ -81,6 +95,13 @@ export class DataService {
 
   getProjects(): Observable<any[]> {
     if (!this.projectsRequest$) {
+      if (this.staticSnapshot?.projects?.data) {
+        const list = this.staticSnapshot.projects.data;
+        this.projectsSource.next(list);
+        this.writeStorage(PROJECTS_CACHE_KEY, list);
+        this.projectsRequest$ = of(list).pipe(shareReplay(1));
+        return this.projectsRequest$;
+      }
       const prefetched = (window as any).__PREFETCHED_PROJECTS__;
       const network$ = prefetched
         ? (() => {
