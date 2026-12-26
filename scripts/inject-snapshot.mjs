@@ -25,7 +25,8 @@ const fetchJson = async (endpoint) => {
 
 const optimizeImg = (url, transforms = 'f_auto,q_auto') => {
   if (!url || !url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) return url || '';
-  return url.replace(/\/image\/upload\/([^/]*\/)?/, `/image/upload/${transforms}/`);
+  if (url.includes('/f_auto') || url.includes('/f_png')) return url;
+  return url.replace('/image/upload/', `/image/upload/${transforms}/`);
 };
 
 try {
@@ -44,16 +45,22 @@ try {
   const snapshot = { data, socials, projects, builtAt: new Date().toISOString() };
   const safeJson = JSON.stringify(snapshot).replace(/<\//g, '<\\/');
 
-  const extraHeadTags = [`<script>window.__STATIC_SNAPSHOT__=${safeJson};</script>`];
+  const preloadTags = [];
+  const snapshotScript = `<script>window.__STATIC_SNAPSHOT__=${safeJson};</script>`;
+  if (html.includes('<script>')) {
+    html = html.replace('<script>', `${snapshotScript}\n  <script>`);
+  } else {
+    preloadTags.unshift(snapshotScript);
+  }
 
   const heroUrl = optimizeImg(data.data.homeImage, 'f_auto,q_auto');
   if (heroUrl) {
-    extraHeadTags.push(`<link rel="preload" as="image" href="${heroUrl}" fetchpriority="high">`);
+    preloadTags.push(`<link rel="preload" as="image" href="${heroUrl}" fetchpriority="high">`);
   }
 
   const navLogoUrl = optimizeImg(data.data.logo, 'f_auto,q_auto,w_128,c_limit');
   if (navLogoUrl) {
-    extraHeadTags.push(`<link rel="preload" as="image" href="${navLogoUrl}" fetchpriority="high">`);
+    preloadTags.push(`<link rel="preload" as="image" href="${navLogoUrl}" fetchpriority="high">`);
   }
 
   const favicon64 = optimizeImg(data.data.logo, 'f_png,q_auto,w_64,c_limit');
@@ -71,7 +78,9 @@ try {
     );
   }
 
-  html = html.replace('</head>', `  ${extraHeadTags.join('\n  ')}\n</head>`);
+  if (preloadTags.length) {
+    html = html.replace('</head>', `  ${preloadTags.join('\n  ')}\n</head>`);
+  }
   fs.writeFileSync(indexPath, html, 'utf8');
   console.log(`[inject-snapshot] Embedded static snapshot into ${path.relative(process.cwd(), indexPath)}`);
 } catch (err) {
